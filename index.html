@@ -9,14 +9,15 @@
         /* Grayscale Wireframe Styles & WCAG 2.2 */
         :root {
             --wf-bg: #FFFFFF;
-            --wf-text: #1a1a1a;
-            --wf-border: #4D4D4D;
-            --wf-gray-light: #E6E6E6;
-            --wf-gray-medium: #B3B3B3;
-            --wf-dark: #333333;
-            --wf-error: #5e5e5e;
-            /* Usamos gris oscuro para error en wireframe */
-            --focus-ring: #000000;
+            --wf-text: #111111;
+            --wf-border: #DDDDDD;
+            --wf-gray-light: #F5F5F5;
+            --wf-gray-medium: #CCCCCC;
+            --wf-dark: #E20613; /* Rojo Mi Comisariato */
+            --wf-error: #CC0000;
+            --wf-accent: #FFD814; /* Amarillo Amazon / Mi Comisariato */
+            --wf-accent-hover: #F7CA00;
+            --focus-ring: #FF9900;
         }
 
         * {
@@ -235,8 +236,15 @@
 
         .add-cart-btn {
             width: 100%;
-            background: var(--wf-dark);
-            color: var(--wf-bg);
+            background: var(--wf-accent);
+            color: #111;
+            border: 1px solid #FCD200;
+            border-radius: 100px; /* Estilo de botón Amazon */
+            padding: 12px;
+        }
+
+        .add-cart-btn:hover:not(:disabled) {
+            background: var(--wf-accent-hover);
         }
 
         /* H1 - Feedback del sistema visible temporalmente */
@@ -491,17 +499,20 @@
 
         <section id="cart-view" class="view-section">
             <h2 class="page-title">
-                Tu Carrito
+                Tu Carrito (Estilo Amazon)
                 <!-- H3 - Control y Libertad: Posibilidad explícita de revertir y vaciar todo el carrito fácilmente -->
                 <button onclick="emptyCart()" style="font-weight: normal; font-size: 12px; padding: 5px;">Vaciar
                     Carrito</button>
             </h2>
-            <div class="checkout-box">
+            <div class="checkout-box" style="text-align: left; max-width: 800px;">
                 <h3>Resumen de Compra</h3>
-                <p style="margin: 20px 0;">Artículos seleccionados: <span id="cart-total-items">0</span></p>
+                <div id="cart-items-list" style="margin: 20px 0; border-top: 1px solid var(--wf-border); border-bottom: 1px solid var(--wf-border); padding: 10px 0;">
+                    <p style="text-align:center;">Tu carrito está vacío.</p>
+                </div>
+                <p style="font-size: 18px; text-align: right; margin-bottom: 20px;">Subtotal (<span id="cart-total-items">0</span>): <strong id="cart-total-price">$0.00</strong></p>
                 <!-- H5 - Prevención de Errores: Disabled by default hasta agregar ítems -->
                 <button class="add-cart-btn" id="proceed-btn" style="padding: 15px; font-size: 18px;"
-                    onclick="proceedToPayment()" disabled>Proceder al Pago</button>
+                    onclick="proceedToPayment()" disabled>Proceder al Pago (Seguro)</button>
             </div>
         </section>
 
@@ -618,7 +629,7 @@
 
     <script src="data.js"></script>
     <script>
-        let cartCount = 0;
+        let cartItems = [];
         let isAuthenticated = false;
         let allProducts = [];
 
@@ -644,10 +655,14 @@
                 const article = document.createElement('article');
                 article.className = 'product-card';
                 article.innerHTML = `
-                    <div class="product-img-ph">[IMG] 200x200</div>
-                    <div class="product-title">${p.name}</div>
+                    <div class="product-img-ph" style="background:#fff; border:none; border-bottom:1px solid #ddd; height:150px; color: var(--wf-dark);">
+                        <span style="font-size: 30px;">📦</span><br>[IMG] ${p.name}
+                    </div>
+                    <div class="product-title" style="font-size: 16px; min-height: 48px;">${p.name}</div>
+                    <div style="color: #007185; font-size: 14px; margin-bottom: 5px; width: 100%; text-align: center;">⭐⭐⭐⭐⭐ 4.8 (124)</div>
                     <div class="product-price">${p.price}</div>
-                    <button class="add-cart-btn" onclick="addToCart()">Añadir al Carrito</button>
+                    <div style="font-size: 12px; color: #565959; margin-bottom: 15px; width: 100%; text-align: center;">Recíbelo mañana. <br><span style="color: #007185">Envío GRATIS</span></div>
+                    <button class="add-cart-btn" onclick="addToCart(${p.id})">Añadir al Carrito</button>
                 `;
                 container.appendChild(article);
             });
@@ -697,10 +712,32 @@
             renderProducts(filtered);
         }
 
-        function addToCart() {
-            cartCount++;
+        function addToCart(id) {
+            const product = allProducts.find(p => p.id === id);
+            const existing = cartItems.find(item => item.id === id);
+            if(existing) {
+                existing.quantity++;
+            } else {
+                if(product) cartItems.push({...product, quantity: 1});
+            }
             updateCartUI();
             showToast("✅ Producto añadido al carrito");
+        }
+
+        function decreaseQty(id) {
+            const existing = cartItems.find(item => item.id === id);
+            if(existing) {
+                existing.quantity--;
+                if(existing.quantity === 0) {
+                    cartItems = cartItems.filter(item => item.id !== id);
+                }
+                updateCartUI();
+                showToast("⚠️ Cantidad disminuida");
+            }
+        }
+
+        function increaseQty(id) {
+            addToCart(id);
         }
 
         // Simular el proceso de pago final
@@ -739,18 +776,50 @@
 
         /* H3 Control local: vaciar carrito fácilmente */
         function emptyCart() {
-            cartCount = 0;
+            cartItems = [];
             updateCartUI();
             showToast("⚠️ El carrito ha sido vaciado.");
         }
 
         function updateCartUI() {
-            document.querySelector('.cart-count').innerText = cartCount;
-            document.getElementById('cart-total-items').innerText = cartCount;
+            const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+            document.querySelector('.cart-count').innerText = totalItems;
+            
+            let totalPrice = 0;
+            cartItems.forEach(item => {
+                const px = parseFloat(item.price.replace('$', ''));
+                if(!isNaN(px)) totalPrice += px * item.quantity;
+            });
+            
+            const totalItemsEl = document.getElementById('cart-total-items');
+            if(totalItemsEl) totalItemsEl.innerText = totalItems + " productos";
+            const totalPriceEl = document.getElementById('cart-total-price');
+            if(totalPriceEl) totalPriceEl.innerText = "$" + totalPrice.toFixed(2);
+
+            const cartItemsContainer = document.getElementById('cart-items-list');
+            if (cartItemsContainer) {
+                if (cartItems.length === 0) {
+                    cartItemsContainer.innerHTML = '<p style="text-align:center;">Tu carrito está vacío.</p>';
+                } else {
+                    cartItemsContainer.innerHTML = cartItems.map(item => `
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0;">
+                            <div>
+                                <strong style="color: #007185;">${item.name}</strong><br>
+                                <span style="color: #B12704; font-weight: bold; font-size: 18px;">${item.price}</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 15px;">
+                                <button onclick="decreaseQty(${item.id})" style="padding: 2px 10px; font-size: 18px; cursor:pointer; background: var(--wf-gray-light); border: 1px solid #ccc;">-</button>
+                                <span style="font-size: 16px; font-weight: bold;">${item.quantity}</span>
+                                <button onclick="increaseQty(${item.id})" style="padding: 2px 10px; font-size: 18px; cursor:pointer; background: var(--wf-gray-light); border: 1px solid #ccc;">+</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
 
             /* H5 Prevención de errores: deshabilitar el botón de pago si está en cero */
             const btn = document.getElementById('proceed-btn');
-            if (cartCount > 0) {
+            if (totalItems > 0) {
                 btn.removeAttribute('disabled');
             } else {
                 btn.setAttribute('disabled', 'true');
